@@ -12,7 +12,6 @@ def strip_email_thread(body: str) -> str:
         r"\n\s*From:",                          # Outlook-style "From:" header
         r"\n\s*-{3,}\s*Original Message",       # "--- Original Message ---"
         r"\n\s*On\s+\d{1,2}/\d{1,2}/\d{2,4}",  # "On 15/11/2025, ..."
-        r"\nThank you\.\s*\n",                  # Signature block start
     ]
 
     first_message = body
@@ -165,11 +164,17 @@ def is_acknowledgement_only(body: str) -> bool:
     Check if the email is just an acknowledgement that doesn't need a reply.
     E.g., 'Noted', 'Thank you', 'Thanks', 'Received', etc.
     """
-    first_msg = strip_email_thread(body)
-    # Strip common greetings/signatures and check if body is just an ack
-    clean = re.sub(r"(?:dear|hi|hello)\s+\w+[,.]?\s*", "", first_msg.lower()).strip()
+    first_msg = strip_email_thread(body).lower()
+
+    # Strip greeting lines like "Dear @Barney W," or "Hi Barney,"
+    clean = re.sub(r"(?:dear|hi|hello)\s+@?[\w\s]+[,.]?\s*", "", first_msg).strip()
+    # Strip signatures
     clean = re.sub(r"(?:warm\s+)?regards,?\s*$", "", clean).strip()
     clean = re.sub(r"thank\s+you\.?\s*$", "", clean).strip()
+    # Strip mailto links and other noise
+    clean = re.sub(r"<mailto:[^>]+>", "", clean).strip()
+    # Strip leading/trailing whitespace and newlines
+    clean = clean.strip()
 
     ack_patterns = [
         r"^noted\.?$",
